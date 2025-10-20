@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Home -  Hotspot Survey{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>📱 Hotspot Survey</h1>
+    <p>Welcome! Create forms and collect responses from anyone connected to this WiFi</p>
+    <div class="hotspot-info">
+        <p><strong>Your Local IP:</strong> {{ local_ip }}</p>
+        <p><strong>Access URLs:</strong> 
+            <span class="url-list">
+                <code>http://{{ local_ip }}:5000</code> 
+                <span class="url-note">(for admin only)</span>
+            </span>
+        </p>
+    </div>
+</div>
+
+<div class="actions">
+    <a href="{{ url_for('builder') }}" class="btn btn-primary">Create New Form</a>
+    <button onclick="showNetworkInfo()" class="btn btn-secondary">Network Info</button>
+</div>
+
+<div class="forms-grid">
+    {% if forms %}
+        <h2>Available Forms</h2>
+        <div class="forms-list">
+            {% for form_id, form in forms.items() %}
+            <div class="form-card">
+                <h3>{{ form.title }}</h3>
+                <p>{{ form.description }}</p>
+                
+                <div class="form-url">
+                    <strong>Shareable URLs:</strong>
+                    <div class="url-options">
+                        <div class="url-option">
+                            <!-- <span class="url-label">For Network Users:</span> -->
+                            <div class="url-container">
+                                <code>http://{{ local_ip }}:5000/form/{{ form.slug }}</code>
+                                <button class="btn-copy" onclick="copyToClipboard('http://{{ local_ip }}:5000/form/{{ form.slug }}')">Copy</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <a href="{{ url_for('show_form', identifier=form.slug) }}" class="btn btn-secondary">Fill Form</a>
+                    <a href="{{ url_for('view_submissions', identifier=form.slug) }}" class="btn btn-outline">View Responses</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h2>No forms created yet</h2>
+            <p>Create your first form to start collecting responses from hotspot users!</p>
+            <a href="{{ url_for('builder') }}" class="btn btn-primary">Create First Form</a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Network Info Modal -->
+<div id="networkModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🌐 Network Access Information</h3>
+            <button class="modal-close" onclick="closeNetworkInfo()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="network-info">
+                
+                <div class="info-item">
+                    <h4>Hotspot Instructions:</h4>
+                    <ol>
+                        <li>Make sure your WiFi hotspot is active</li>
+                        <li>Other devices should connect to your hotspot</li>
+                        <li>They can then access: <code>http://{{ local_ip }}:5000/form/form-name</code></li>
+                        <li>No internet connection required!</li>
+                    </ol>
+                </div>
+                
+                <div class="info-item warning">
+                    <h4>⚠️ Important:</h4>
+                    <ul>
+                        <li>Make sure Windows Firewall allows connections on port 5000</li>
+                        <li>All devices must be on the same WiFi network</li>
+                        <li>If connection fails, check that the Flask app is running</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(function() {
+        // Show success feedback
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#27ae60';
+        
+        setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.background = '';
+        }, 2000);
+    }, function(err) {
+        console.error('Could not copy text: ', err);
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#27ae60';
+        
+        setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.background = '';
+        }, 2000);
+    });
+}
+
+function showNetworkInfo() {
+    document.getElementById('networkModal').style.display = 'block';
+}
+
+function closeNetworkInfo() {
+    document.getElementById('networkModal').style.display = 'none';
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('networkModal');
+    if (event.target === modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

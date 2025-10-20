@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Error - Form Builder{% endblock %}
+
+{% block content %}
+<div class="error-container">
+    <div class="error-message">
+        <h1>⚠️ Something Went Wrong</h1>
+        <div class="error-details">
+            <p><strong>Error:</strong> {{ error }}</p>
+        </div>
+        <div class="error-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Home</a>
+            <a href="{{ url_for('reset_forms') }}" class="btn btn-secondary">Reset Forms Data</a>
+            <button onclick="location.reload()" class="btn btn-outline">Reload Page</button>
+        </div>
+        <div class="error-help">
+            <p><small>If the problem persists, try resetting the forms data or check the console for more details.</small></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Submissions - {{ form.title }}{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>📊 Responses: {{ form.title }}</h1>
+    <p>View all submissions collected from users</p>
+</div>
+
+<div class="submissions-container">
+    <div class="submissions-header">
+        <div class="submissions-info">
+            <p><strong>Total Responses:</strong> {{ submissions_count }}</p>
+            <p><strong>Form ID:</strong> <code>{{ form.id }}</code></p>
+            <p><strong>Form Slug:</strong> <code>{{ form.slug }}</code></p>
+        </div>
+        <div class="submissions-actions">
+            <a href="{{ url_for('show_form', identifier=form.slug) }}" class="btn btn-secondary">View Form</a>
+            {% if submissions %}
+            <a href="{{ url_for('download_submissions', identifier=form.slug) }}" class="btn btn-primary">
+                📥 Download CSV
+            </a>
+            {% endif %}
+            <a href="javascript:window.print()" class="btn btn-outline">Print Report</a>
+            <a href="{{ url_for('debug_form', identifier=form.slug) }}" class="btn btn-outline">Debug Info</a>
+        </div>
+    </div>
+
+    {% if submissions %}
+        <div class="download-info">
+            <p><strong>{{ submissions|length }}</strong> responses collected. 
+               <a href="{{ url_for('download_submissions', identifier=form.slug) }}">Download as CSV</a> 
+               for analysis in Excel or other spreadsheet software.</p>
+        </div>
+
+        <div class="table-container">
+            <table class="submissions-table">
+                <thead>
+                    <tr>
+                        {% for header in submissions[0].keys() %}
+                        <th>{{ header | replace('_', ' ') | title }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for submission in submissions %}
+                    <tr>
+                        {% for key, value in submission.items() %}
+                        <td>
+                            {% if key == 'timestamp' and value %}
+                                {{ value[:19] | replace('T', ' ') }}
+                            {% else %}
+                                {{ value or '' }}
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="submissions-footer">
+            <div class="footer-actions">
+                <a href="{{ url_for('download_submissions', identifier=form.slug) }}" class="btn btn-primary">
+                    📥 Download All Responses (CSV)
+                </a>
+                <button onclick="selectAllData()" class="btn btn-secondary">Select All Data</button>
+                <button onclick="exportToJSON()" class="btn btn-outline">Export as JSON</button>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h2>No responses yet</h2>
+            <p>This form hasn't received any submissions yet.</p>
+            <div class="empty-actions">
+                <a href="{{ url_for('show_form', identifier=form.slug) }}" class="btn btn-primary">Test the Form</a>
+                <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+            </div>
+            <div class="empty-help">
+                <p><strong>Share this form with others on your network:</strong></p>
+                <code>http://{{ local_ip }}:5000/form/{{ form.slug }}</code>
+                <button class="btn-copy-small" onclick="copyToClipboard('http://{{ local_ip }}:5000/form/{{ form.slug }}')">Copy</button>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(function() {
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#27ae60';
+        
+        setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.background = '';
+        }, 2000);
+    }, function(err) {
+        console.error('Could not copy text: ', err);
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#27ae60';
+        
+        setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.background = '';
+        }, 2000);
+    });
+}
+
+function selectAllData() {
+    const table = document.querySelector('.submissions-table');
+    const range = document.createRange();
+    range.selectNode(table);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    
+    try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+            alert('Table data copied to clipboard! You can paste it into Excel or Google Sheets.');
+        }
+    } catch (err) {
+        console.error('Unable to copy table data');
+    }
+    
+    window.getSelection().removeAllRanges();
+}
+
+function exportToJSON() {
+    const table = document.querySelector('.submissions-table');
+    const headers = [];
+    const rows = [];
+    
+    // Get headers
+    table.querySelectorAll('thead th').forEach(header => {
+        headers.push(header.textContent.trim());
+    });
+    
+    // Get rows
+    table.querySelectorAll('tbody tr').forEach(row => {
+        const rowData = {};
+        const cells = row.querySelectorAll('td');
+        cells.forEach((cell, index) => {
+            rowData[headers[index]] = cell.textContent.trim();
+        });
+        rows.push(rowData);
+    });
+    
+    const jsonData = {
+        form_title: "{{ form.title }}",
+        export_date: new Date().toISOString(),
+        total_responses: rows.length,
+        responses: rows
+    };
+    
+    const jsonString = JSON.stringify(jsonData, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '{{ form.slug }}-responses.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+</script>
+{% endblock %}

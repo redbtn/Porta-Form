@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}Form Builder{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>Form Builder</h1>
+    <p>Drag and drop to create your form</p>
+</div>
+
+<div class="builder-container">
+    <div class="builder-layout">
+        <div class="form-preview">
+            <h3>Form Preview</h3>
+            <div id="form-preview-container">
+                <!-- Form will be rendered here -->
+            </div>
+        </div>
+        
+        <div class="form-builder">
+            <h3>Form Builder</h3>
+            <div class="form-controls">
+                <input type="text" id="form-title" placeholder="Form Title" class="form-input">
+                <textarea id="form-description" placeholder="Form Description" class="form-textarea"></textarea>
+            </div>
+            
+            <div class="fields-palette">
+                <h4>Available Fields</h4>
+                <div class="field-types">
+                    <button type="button" class="field-btn" data-type="text">Text Input</button>
+                    <button type="button" class="field-btn" data-type="textarea">Text Area</button>
+                    <button type="button" class="field-btn" data-type="email">Email</button>
+                    <button type="button" class="field-btn" data-type="number">Number</button>
+                    <button type="button" class="field-btn" data-type="select">Dropdown</button>
+                    <button type="button" class="field-btn" data-type="checkbox">Checkbox</button>
+                    <button type="button" class="field-btn" data-type="radio">Radio Buttons</button>
+                </div>
+            </div>
+            
+            <div class="fields-container" id="fields-container">
+                <!-- Fields will be added here -->
+            </div>
+            
+            <div class="builder-actions">
+                <button id="save-form" class="btn btn-primary">Save Form</button>
+                <button id="preview-form" class="btn btn-secondary">Preview Form</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let formFields = [];
+
+// Add field to form
+document.querySelectorAll('.field-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const fieldType = btn.dataset.type;
+        addField(fieldType);
+    });
+});
+
+function addField(type) {
+    const fieldId = 'field_' + Date.now();
+    const field = {
+        id: fieldId,
+        type: type,
+        label: 'New ' + type.charAt(0).toUpperCase() + type.slice(1) + ' Field',
+        name: 'field_' + formFields.length,
+        required: false
+    };
+    
+    // Add specific properties based on field type
+    switch(type) {
+        case 'select':
+        case 'radio':
+            field.options = ['Option 1', 'Option 2'];
+            break;
+    }
+    
+    formFields.push(field);
+    renderFields();
+}
+
+function renderFields() {
+    const container = document.getElementById('fields-container');
+    container.innerHTML = '';
+    
+    formFields.forEach((field, index) => {
+        const fieldElement = document.createElement('div');
+        fieldElement.className = 'field-item';
+        fieldElement.innerHTML = `
+            <div class="field-header">
+                <span>${field.label} (${field.type})</span>
+                <button type="button" onclick="removeField(${index})" class="btn-remove">×</button>
+            </div>
+            <div class="field-config">
+                <input type="text" value="${field.label}" placeholder="Field Label" 
+                       onchange="updateField(${index}, 'label', this.value)">
+                <input type="text" value="${field.name}" placeholder="Field Name" 
+                       onchange="updateField(${index}, 'name', this.value)">
+                <label>
+                    <input type="checkbox" ${field.required ? 'checked' : ''} 
+                           onchange="updateField(${index}, 'required', this.checked)">
+                    Required
+                </label>
+                ${field.type === 'select' || field.type === 'radio' ? `
+                    <textarea placeholder="Options (one per line)" 
+                              onchange="updateFieldOptions(${index}, this.value)">${field.options.join('\n')}</textarea>
+                ` : ''}
+            </div>
+        `;
+        container.appendChild(fieldElement);
+    });
+    
+    updateFormPreview();
+}
+
+function removeField(index) {
+    formFields.splice(index, 1);
+    renderFields();
+}
+
+function updateField(index, property, value) {
+    formFields[index][property] = value;
+    updateFormPreview();
+}
+
+function updateFieldOptions(index, optionsText) {
+    formFields[index].options = optionsText.split('\n').filter(opt => opt.trim());
+    updateFormPreview();
+}
+
+function updateFormPreview() {
+    const container = document.getElementById('form-preview-container');
+    const title = document.getElementById('form-title').value || 'Form Title';
+    const description = document.getElementById('form-description').value || '';
+    
+    container.innerHTML = `
+        <h3>${title}</h3>
+        ${description ? `<p>${description}</p>` : ''}
+        <form id="preview-form">
+            ${formFields.map(field => renderFieldPreview(field)).join('')}
+        </form>
+    `;
+}
+
+function renderFieldPreview(field) {
+    let fieldHtml = '';
+    
+    switch(field.type) {
+        case 'text':
+        case 'email':
+        case 'number':
+            fieldHtml = `
+                <div class="form-group">
+                    <label>${field.label} ${field.required ? '*' : ''}</label>
+                    <input type="${field.type}" name="${field.name}" 
+                           ${field.required ? 'required' : ''} class="form-input">
+                </div>
+            `;
+            break;
+            
+        case 'textarea':
+            fieldHtml = `
+                <div class="form-group">
+                    <label>${field.label} ${field.required ? '*' : ''}</label>
+                    <textarea name="${field.name}" ${field.required ? 'required' : ''} 
+                              class="form-textarea" rows="4"></textarea>
+                </div>
+            `;
+            break;
+            
+        case 'select':
+            fieldHtml = `
+                <div class="form-group">
+                    <label>${field.label} ${field.required ? '*' : ''}</label>
+                    <select name="${field.name}" ${field.required ? 'required' : ''} class="form-select">
+                        <option value="">Select an option</option>
+                        ${field.options.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
+                    </select>
+                </div>
+            `;
+            break;
+            
+        case 'radio':
+            fieldHtml = `
+                <div class="form-group">
+                    <label>${field.label} ${field.required ? '*' : ''}</label>
+                    ${field.options.map(opt => `
+                        <label class="radio-option">
+                            <input type="radio" name="${field.name}" value="${opt}" 
+                                   ${field.required ? 'required' : ''}>
+                            ${opt}
+                        </label>
+                    `).join('')}
+                </div>
+            `;
+            break;
+            
+        case 'checkbox':
+            fieldHtml = `
+                <div class="form-group">
+                    <label class="checkbox-option">
+                        <input type="checkbox" name="${field.name}" value="yes"
+                               ${field.required ? 'required' : ''}>
+                        ${field.label} ${field.required ? '*' : ''}
+                    </label>
+                </div>
+            `;
+            break;
+    }
+    
+    return fieldHtml;
+}
+
+// Save form
+/* document.getElementById('save-form').addEventListener('click', async () => {
+    const title = document.getElementById('form-title').value || 'Untitled Form';
+    const description = document.getElementById('form-description').value;
+    
+    const formData = {
+        title: title,
+        description: description,
+        fields: formFields
+    };
+    
+    try {
+        const response = await fetch('/builder/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('Form saved successfully!');
+            window.location.href = '/';
+        } else {
+            alert('Error saving form');
+        }
+    } catch (error) {
+        alert('Error saving form: ' + error.message);
+    }
+}); */
+
+// Update the save form success handler
+document.getElementById('save-form').addEventListener('click', async () => {
+    const title = document.getElementById('form-title').value || 'Untitled Form';
+    const description = document.getElementById('form-description').value;
+    
+    const formData = {
+        title: title,
+        description: description,
+        fields: formFields
+    };
+    
+    try {
+        const response = await fetch('/builder/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // Get the current host (localhost or IP)
+            const currentHost = window.location.hostname;
+            const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
+            const networkUrl = `http://${isLocalhost ? 'YOUR_IP' : currentHost}:5000${result.url}`;
+            const localUrl = `http://localhost:5000${result.url}`;
+            
+            const message = `Form saved successfully!\n\nShare these URLs:\n\nFor other devices:\n${networkUrl}\n\nFor this device:\n${localUrl}\n\nCopy the network URL to share with others on your WiFi!`;
+            
+            alert(message);
+            window.location.href = '/';
+        } else {
+            alert('Error saving form: ' + (result.error || 'Unknown error'));
+        }
+    } catch (error) {
+        alert('Error saving form: ' + error.message);
+    }
+});
+
+// Initialize
+renderFields();
+</script>
+{% endblock %}
